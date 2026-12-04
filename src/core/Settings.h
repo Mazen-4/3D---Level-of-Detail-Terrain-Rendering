@@ -12,7 +12,8 @@
 // Which LOD method is drawing the terrain.
 enum class Mode {
     Chunked,   // Chunked LOD   (Role A)  - precomputed, GPU friendly
-    Roam       // ROAM          (Role B)  - adaptive, rebuilt on the CPU every frame
+    Roam,      // ROAM          (Role B)  - adaptive, rebuilt on the CPU every frame
+    RoamGpu    // ROAM on the GPU (Role C experiment) - same idea, split by a geometry shader
 };
 
 struct Settings {
