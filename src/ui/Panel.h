@@ -11,8 +11,9 @@
 
 struct Settings;
 struct Stats;
+class Benchmark;
 
 class Panel {
 public:
-    void draw(Settings& settings, const Stats& stats);
+    void draw(Settings& settings, const Stats& stats, Benchmark& benchmark);
 };

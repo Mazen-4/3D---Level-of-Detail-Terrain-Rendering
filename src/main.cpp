@@ -29,6 +29,7 @@
 #include "terrain/TerrainGrid.h"
 #include "lod/ChunkedLOD.h"
 #include "lod/RoamLOD.h"
+#include "lod/GpuRoamLOD.h"
 #include "culling/Frustum.h"
 #include "culling/OcclusionCuller.h"
 #include "ui/DebugDraw.h"
@@ -110,8 +111,10 @@ static void stopImGui() {
 }
 
 // Loads the real heightmap if it exists, otherwise makes the built-in test terrain.
-static void loadHeightmap(Heightmap& heightmap) {
-    if (!heightmap.load(projectPath(HEIGHTMAP_FILE)))
+// A different map can be given on the command line (path relative to the project
+// folder), e.g.  LODTerrain.exe assets/heightmaps/demo_2049.png
+static void loadHeightmap(Heightmap& heightmap, const char* file) {
+    if (!heightmap.load(projectPath(file)))
         heightmap.makeTestTerrain(TEST_TERRAIN_SIZE);
 }
 
@@ -119,10 +122,12 @@ static void loadHeightmap(Heightmap& heightmap) {
 // grid and into the GPU vertex buffers, so all three must be built again.
 // (The heightmap itself, values 0..1, doesn't change; it stays in memory.)
 static void rebuildTerrain(const Heightmap& heightmap, const Settings& settings,
-                           TerrainGrid& grid, ChunkedLOD& chunked, RoamLOD& roam) {
+                           TerrainGrid& grid, ChunkedLOD& chunked, RoamLOD& roam,
+                           GpuRoamLOD& gpuRoam) {
     grid.build(heightmap, settings.heightScale);   // [B]
     chunked.build(grid);                           // [A]
     roam.build(grid);                              // [B]
+    gpuRoam.build(grid);                           // [C]
 }
 
 // Puts the camera above the near edge of the terrain, looking across it.
@@ -211,7 +216,7 @@ static void endUiFrame() {
 // =============================================================================
 //  main
 // =============================================================================
-int main() {
+int main(int argc, char** argv) {
     // ---------------------------------------------------------------- start-up
     GLFWwindow* window = createWindow();
     if (!window)
@@ -223,7 +228,8 @@ int main() {
     Stats    stats;
 
     Heightmap heightmap;                                // [B]
-    loadHeightmap(heightmap);
+    const char* heightmapFile = argc > 1 ? argv[1] : HEIGHTMAP_FILE;
+    loadHeightmap(heightmap, heightmapFile);
     TerrainGrid grid;                                   // [B]
     grid.build(heightmap, settings.heightScale);
     std::printf("Terrain: %d x %d vertices, %d x %d chunks\n",
@@ -240,14 +246,17 @@ int main() {
 
     ChunkedLOD chunked;                                 // [A]
     RoamLOD    roam;                                    // [B]
+    GpuRoamLOD gpuRoam;                                 // [C] experiment: ROAM split on the GPU
     chunked.build(grid);
     roam.build(grid);
+    gpuRoam.build(grid);
 
     Frustum         frustum;                            // [C]
     OcclusionCuller occlusion;                          // [C]
     DebugDraw       debugDraw;                          // [C]
     Panel           panel;                              // [C]
     Benchmark       benchmark;                          // [C]
+    benchmark.setMap(heightmapFile);                    // [C] one camera path per heightmap
     occlusion.init(grid);
     debugDraw.init();
 
@@ -269,12 +278,13 @@ int main() {
         ImGuiIO& io = ImGui::GetIO();
         if (!io.WantCaptureMouse && !io.WantCaptureKeyboard)
             camera.update(window, dt);
+        benchmark.update(camera, settings);      // [C] records the path, or replays it during a benchmark
         if (!settings.freezeCulling)                                                  // [C]
             cullCamera = camera;
 
         //    Height Scale slider moved since the buffers were built?                 [A]/[B]
         if (settings.heightScale != builtHeightScale) {
-            rebuildTerrain(heightmap, settings, grid, chunked, roam);
+            rebuildTerrain(heightmap, settings, grid, chunked, roam, gpuRoam);
             builtHeightScale = settings.heightScale;
         }
 
@@ -297,6 +307,8 @@ int main() {
         TerrainLOD* lod = &chunked;
         if (settings.mode == Mode::Roam)
             lod = &roam;
+        else if (settings.mode == Mode::RoamGpu)                                      // [C]
+            lod = &gpuRoam;
 
         double updateStart = glfwGetTime();
         lod->update(camera, settings, visible);
@@ -306,12 +318,26 @@ int main() {
         lod->draw(terrainShader, visible, stats);
 
         // 4. Ask the GPU which chunks were hidden (answers are read next frame).     [C]
-        if (settings.occlusionCulling)
+        //    Not while frozen: the depth buffer is from the view camera, so answers for the
+        //    frozen camera would be wrong.  The answers from the moment of freezing are kept.
+        if (settings.occlusionCulling && !settings.freezeCulling) {
+            //    In wireframe the depth buffer only holds thin lines, so mountains would
+            //    hide nothing.  Draw the terrain again filled, depth only (no colour), so
+            //    the queries test against solid ground.  The picture doesn't change.
+            if (settings.wireframe) {
+                Stats unused;   // this pass isn't counted in the panel's triangles/draw calls
+                glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+                glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+                lod->draw(terrainShader, visible, unused);
+                glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+                glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+            }
             occlusion.issueQueries(grid.allChunks(), cullCamera);
+        }
 
         // 5. Debug lines, control panel, benchmark recording.                        [C]
         debugDraw.draw(settings, grid, cullCamera, camera);
-        panel.draw(settings, stats);
+        panel.draw(settings, stats, benchmark);
         endUiFrame();
         benchmark.record(stats);
 
