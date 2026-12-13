@@ -30,5 +30,17 @@ report's Table 5.
 
 ## Documents
 
-`docs/` holds the report (`REPORT.md` and the Word version) and the slides as a
-PowerPoint file.
+| File | What it is |
+|---|---|
+| [docs/DEMO.md](docs/DEMO.md) | Steps for the live demonstration, one part per role |
+| [docs/REPORT.md](docs/REPORT.md) | The project report, with its figures in `docs/figures/` and `docs/screenshots/` |
+| `docs/LOD Terrain Rendering - Report.docx` | The same report as a Word file |
+| `docs/LOD Terrain Rendering.pptx` | The slides, with speaker notes (each slide is one picture) |
+
+## Team
+
+| Role | Member | Areas |
+|---|---|---|
+| A: Engine and Chunked LOD | Mazen Ismail Mahmoud (246063) | rendering pipeline, camera, shaders, Chunked LOD, shading |
+| B: Terrain data and ROAM | Marwan Ismail Mahmoud (246069) | heightmap loading, terrain grid and chunks, ROAM, ROAM vs Chunked |
+| C: Culling, UI and evaluation | Abdelaziz Ahmed Elbadawy Diab (244847) | frustum and occlusion culling, control panel, debug views, benchmark, results |
