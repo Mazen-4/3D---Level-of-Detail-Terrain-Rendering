@@ -6,11 +6,9 @@ CS427 Computer Graphics, project report
 
 | Role | Member | Areas |
 |---|---|---|
-| A: Engine and Chunked LOD | [Name] | rendering pipeline, camera, shaders, Chunked LOD, shading |
-| B: Terrain data and ROAM | [Name] | heightmap loading, terrain grid and chunks, ROAM, ROAM vs Chunked |
-| C: Culling, UI and evaluation | [Name] | frustum and occlusion culling, control panel, debug views, benchmark, results |
-
-[Date]
+| A: Engine and Chunked LOD | Mazen Ismail Mahmoud (246063) | rendering pipeline, camera, shaders, Chunked LOD, shading |
+| B: Terrain data and ROAM | Marwan Ismail Mahmoud (246069) | heightmap loading, terrain grid and chunks, ROAM, ROAM vs Chunked |
+| C: Culling, UI and evaluation | Abdelaziz Ahmed Elbadawy Diab (244847) | frustum and occlusion culling, control panel, debug views, benchmark, results |
 
 ---
 
