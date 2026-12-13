@@ -8,6 +8,8 @@
 // =============================================================================
 #include "lod/ChunkedLOD.h"
 
+#include <algorithm>   // std::min
+
 #include <glad/glad.h>
 
 #include "core/Camera.h"
@@ -100,10 +102,17 @@ void ChunkedLOD::buildChunkMesh(const TerrainGrid& grid, const Chunk& chunk, Chu
     }
 
     // 2. Skirt vertices.  Same normal as the edge, so the skirt is lit like the terrain.
+    //    Near the border of the whole map, skirts would be seen from outside the map,
+    //    hanging into the empty space under it.  So the depth tapers from full, one
+    //    chunk in, to zero on the border (where there is no neighbour, so no crack).
+    //    (1 grid step = 1 world unit.)
+    const float mapEnd = (float)(grid.size() - 1);
     for (int edge = 0; edge < EDGE_COUNT; ++edge) {
         for (int i = 0; i < VERTICES; ++i) {
             TerrainVertex v = vertices[edgeVertexIndex(edge, i)];
-            v.position.y -= SKIRT_DEPTH;
+            const float toBorder = std::min(std::min(v.position.x, mapEnd - v.position.x),
+                                            std::min(v.position.z, mapEnd - v.position.z));
+            v.position.y -= SKIRT_DEPTH * std::min(1.0f, toBorder / (float)QUADS);
             vertices.push_back(v);
         }
     }
@@ -188,7 +197,9 @@ void ChunkedLOD::update(const Camera& camera, const Settings& settings,
 
     // With LOD off, every chunk has the same LOD, so there can be no cracks and
     // the skirts are not needed.  This keeps the brute-force triangle count exact.
-    m_drawSkirts = settings.lodEnabled;
+    // In wireframe there is no solid surface to see through a crack, and the skirts
+    // (hanging under every chunk border) would show through the mesh as lines.
+    m_drawSkirts = settings.lodEnabled && !settings.wireframe;
 }
 
 // Distance from a point to the CLOSEST point of a box (0 if the point is inside).

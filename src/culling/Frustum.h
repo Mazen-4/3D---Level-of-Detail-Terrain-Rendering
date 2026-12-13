@@ -28,8 +28,14 @@ public:
     // main.cpp counts how many were removed for stats.chunksFrustumCulled.
     std::vector<Chunk*> cull(const std::vector<Chunk*>& chunks, const Camera& camera);
 
-    // TODO [C]: add helpers, for example:
-    //   void extractPlanes(const glm::mat4& viewProjection);   // fills m_planes
-    //   bool isBoxOutside(const glm::vec3& boxMin, const glm::vec3& boxMax) const;
+    // Fills m_planes from M = projection * view.  Order: left, right, bottom, top, near, far.
+    // The normals point INTO the frustum and are normalised (so d is a real distance).
+    void extractPlanes(const glm::mat4& viewProjection);
+
+    // True if the box is completely behind at least one plane (= surely not visible).
+    // Can say "inside" for some boxes that are just outside a corner; that's fine,
+    // it only means we draw a chunk we didn't need to, never that we lose one.
+    bool isBoxOutside(const glm::vec3& boxMin, const glm::vec3& boxMax) const;
+
     Plane m_planes[6];
 };
